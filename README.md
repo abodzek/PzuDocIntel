@@ -41,25 +41,28 @@ Server=.\SQLEXPRESS;Database=PzuDocIntel;Trusted_Connection=True;TrustServerCert
 
 Przy starcie API w trybie Development migracje EF Core tworzą bazę `PzuDocIntel` automatycznie.
 
-### 2. API
+### 2. API + Angular (jednym startem)
 
 ```powershell
 cd src/PzuDocIntel.Api
 dotnet run --launch-profile http
 ```
 
-Swagger: http://localhost:5065/swagger
+Przy starcie API **SpaProxy** sam uruchamia `npm start` w `client/admin`.
 
-### 3. Admin (Angular)
+- Admin (przez proxy API): http://localhost:5065  
+- Angular bezpośrednio: http://localhost:4200  
+- Swagger: http://localhost:5065/swagger  
+
+Pierwsze uruchomienie może potrwać dłużej (start Node + `ng serve`).
+
+### 3. Sam Angular (opcjonalnie)
 
 ```powershell
 cd client/admin
 npm install
 npm start
 ```
-
-UI: http://localhost:4200  
-Proxy `/api` → `http://localhost:5065`
 
 ## Co już działa
 
@@ -72,5 +75,6 @@ Proxy `/api` → `http://localhost:5065`
 
 1. Otwórz `PzuDocIntel.sln`
 2. Ustaw `PzuDocIntel.Api` jako projekt startowy
-3. Uruchom API (F5 / Ctrl+F5)
-4. Osobno w terminalu: `npm start` w `client/admin`
+3. Profil: **http**
+4. F5 / Ctrl+F5 — wystartuje API **i** Angular (SpaProxy)
+5. Przeglądarka powinna otworzyć http://localhost:5065 (UI admina)
