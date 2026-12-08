@@ -1,0 +1,54 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Konfiguracja</p>
+      <h1>Typy dokumentów</h1>
+      <p class="lede">Definicje używane do klasyfikacji i ekstrakcji metadanych.</p>
+    </div>
+    <a class="btn primary" routerLink="/document-types/new">Nowy typ</a>
+  </header>
+
+  @if (loading()) {
+    <p class="muted">Ładowanie…</p>
+  } @else if (error()) {
+    <div class="banner error">
+      <p>{{ error() }}</p>
+      <button type="button" class="btn ghost" (click)="reload()">Spróbuj ponownie</button>
+    </div>
+  } @else if (items().length === 0) {
+    <div class="empty">
+      <h2>Brak definicji</h2>
+      <p>Utwórz pierwszy typ dokumentu i przypisz mu schemat JSON.</p>
+      <a class="btn primary" routerLink="/document-types/new">Utwórz typ</a>
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Kod</th>
+            <th>Nazwa</th>
+            <th>Schema</th>
+            <th>Status</th>
+            <th>Aktualizacja</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of items(); track item.id) {
+            <tr>
+              <td><a [routerLink]="['/document-types', item.id]">{{ item.code }}</a></td>
+              <td>{{ item.name }}</td>
+              <td>{{ item.currentSchemaVersion ? 'v' + item.currentSchemaVersion : '—' }}</td>
+              <td>
+                <span class="status" [class.on]="item.isActive" [class.off]="!item.isActive">
+                  {{ item.isActive ? 'Aktywny' : 'Wyłączony' }}
+                </span>
+              </td>
+              <td>{{ item.updatedAtUtc | date: 'yyyy-MM-dd HH:mm' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

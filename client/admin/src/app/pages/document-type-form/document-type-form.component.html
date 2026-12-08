@@ -1,0 +1,89 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Konfiguracja</p>
+      <h1>{{ isCreate() ? 'Nowy typ dokumentu' : 'Edycja typu dokumentu' }}</h1>
+      <p class="lede">Kod, wskazówki klasyfikacji i schemat JSON wyniku ekstrakcji.</p>
+    </div>
+    <a class="btn ghost" routerLink="/document-types">Wróć do listy</a>
+  </header>
+
+  @if (error()) {
+    <div class="banner error">{{ error() }}</div>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="save()" class="form-grid">
+    <div class="panel">
+      <h2>Definicja</h2>
+
+      <label>
+        <span>Kod</span>
+        <input formControlName="code" placeholder="np. POLISA_OC" />
+      </label>
+
+      <label>
+        <span>Nazwa</span>
+        <input formControlName="name" placeholder="np. Polisa OC" />
+      </label>
+
+      <label>
+        <span>Opis</span>
+        <textarea formControlName="description" rows="3"></textarea>
+      </label>
+
+      <label>
+        <span>Wskazówki klasyfikacji</span>
+        <textarea
+          formControlName="classificationHints"
+          rows="5"
+          placeholder="Słowa kluczowe, układ dokumentu, przykłady dla modelu AI"
+        ></textarea>
+      </label>
+
+      @if (!isCreate()) {
+        <label class="checkbox">
+          <input type="checkbox" formControlName="isActive" />
+          <span>Typ aktywny (używany przez procesor)</span>
+        </label>
+      }
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Schemat JSON</h2>
+        <button type="button" class="btn ghost" (click)="formatSchema()">Formatuj</button>
+      </div>
+
+      <label>
+        <span>JSON Schema wyniku ekstrakcji</span>
+        <textarea class="schema" formControlName="schemaJson" rows="18" spellcheck="false"></textarea>
+      </label>
+
+      @if (schemaError()) {
+        <p class="field-error">{{ schemaError() }}</p>
+      }
+
+      @if (!isCreate()) {
+        <label>
+          <span>Notatka do wersji</span>
+          <input formControlName="schemaNotes" />
+        </label>
+
+        <label class="checkbox">
+          <input type="checkbox" formControlName="createNewVersion" />
+          <span>Utwórz nową wersję schematu</span>
+        </label>
+      }
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" type="submit" [disabled]="saving()">
+        {{ saving() ? 'Zapisywanie…' : 'Zapisz' }}
+      </button>
+
+      @if (!isCreate()) {
+        <button class="btn danger" type="button" (click)="remove()">Usuń</button>
+      }
+    </div>
+  </form>
+</section>
