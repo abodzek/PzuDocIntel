@@ -5,7 +5,10 @@
       <h1>Typy dokumentów</h1>
       <p class="lede">Definicje używane do klasyfikacji i ekstrakcji metadanych.</p>
     </div>
-    <a class="btn primary" routerLink="/document-types/new">Nowy typ</a>
+    <div class="header-actions">
+      <a class="btn ghost" routerLink="/document-types/import">Importuj schemat</a>
+      <a class="btn primary" routerLink="/document-types/new">Nowy typ</a>
+    </div>
   </header>
 
   @if (loading()) {
@@ -19,7 +22,10 @@
     <div class="empty">
       <h2>Brak definicji</h2>
       <p>Utwórz pierwszy typ dokumentu i przypisz mu schemat JSON.</p>
-      <a class="btn primary" routerLink="/document-types/new">Utwórz typ</a>
+      <div class="header-actions">
+        <a class="btn ghost" routerLink="/document-types/import">Importuj schemat</a>
+        <a class="btn primary" routerLink="/document-types/new">Utwórz typ</a>
+      </div>
     </div>
   } @else {
     <div class="table-wrap">

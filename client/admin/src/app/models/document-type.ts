@@ -48,3 +48,22 @@ export interface SaveSchemaRequest {
   notes?: string | null;
   createNewVersion: boolean;
 }
+
+export interface SchemaImportPreviewRequest {
+  schemaJson: string;
+}
+
+export interface SchemaImportPreview {
+  schemaJson: string;
+  suggestedCode: string;
+  suggestedName: string;
+  suggestedDescription: string | null;
+}
+
+export interface ImportDocumentTypeRequest {
+  schemaJson: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  classificationHints?: string | null;
+}

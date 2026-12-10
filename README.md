@@ -67,6 +67,7 @@ npm start
 ## Co już działa
 
 - CRUD typów dokumentów
+- Import typu ze schematu JSON (plik lub wklejony tekst)
 - Wersjonowany schemat JSON wyniku ekstrakcji
 - Pole wskazówek klasyfikacji (pod przyszły krok AI)
 - Panel Angular do tworzenia i edycji definicji

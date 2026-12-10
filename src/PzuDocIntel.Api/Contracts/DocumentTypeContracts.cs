@@ -72,3 +72,33 @@ public class SaveSchemaRequest
     /// <summary>When true, creates a new version. When false, updates the current draft version in place if possible.</summary>
     public bool CreateNewVersion { get; set; } = true;
 }
+
+public class SchemaImportPreviewRequest
+{
+    [Required]
+    public string SchemaJson { get; set; } = "{}";
+}
+
+public record SchemaImportPreviewDto(
+    string SchemaJson,
+    string SuggestedCode,
+    string SuggestedName,
+    string? SuggestedDescription);
+
+public class ImportDocumentTypeRequest
+{
+    [Required]
+    public string SchemaJson { get; set; } = "{}";
+
+    [Required, MaxLength(64)]
+    public string Code { get; set; } = string.Empty;
+
+    [Required, MaxLength(200)]
+    public string Name { get; set; } = string.Empty;
+
+    [MaxLength(2000)]
+    public string? Description { get; set; }
+
+    [MaxLength(4000)]
+    public string? ClassificationHints { get; set; }
+}

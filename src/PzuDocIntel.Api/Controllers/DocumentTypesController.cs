@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PzuDocIntel.Api.Contracts;
@@ -9,7 +10,7 @@ namespace PzuDocIntel.Api.Controllers;
 
 [ApiController]
 [Route("api/document-types")]
-public class DocumentTypesController(AppDbContext db) : ControllerBase
+public partial class DocumentTypesController(AppDbContext db) : ControllerBase
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
@@ -52,46 +53,68 @@ public class DocumentTypesController(AppDbContext db) : ControllerBase
         [FromBody] CreateDocumentTypeRequest request,
         CancellationToken cancellationToken)
     {
-        var code = request.Code.Trim().ToUpperInvariant();
-        if (await db.DocumentTypes.AnyAsync(x => x.Code == code, cancellationToken))
-        {
-            return Conflict(new { message = $"Document type code '{code}' already exists." });
-        }
-
         if (!TryNormalizeSchema(request.SchemaJson, out var schemaJson, out var schemaError))
         {
             return BadRequest(new { message = schemaError });
         }
 
-        var now = DateTimeOffset.UtcNow;
-        var entity = new DocumentType
+        return await CreateInternalAsync(
+            request.Code,
+            request.Name,
+            request.Description,
+            request.ClassificationHints,
+            schemaJson,
+            schemaNotes: "Initial schema",
+            cancellationToken);
+    }
+
+    [HttpPost("import/preview")]
+    public ActionResult<SchemaImportPreviewDto> PreviewImport([FromBody] SchemaImportPreviewRequest request)
+    {
+        if (!TryNormalizeSchema(request.SchemaJson, out var schemaJson, out var schemaError))
         {
-            Id = Guid.NewGuid(),
-            Code = code,
-            Name = request.Name.Trim(),
-            Description = TrimOrNull(request.Description),
-            ClassificationHints = TrimOrNull(request.ClassificationHints),
-            IsActive = true,
-            CreatedAtUtc = now,
-            UpdatedAtUtc = now,
-            Schemas =
-            {
-                new DocumentSchema
-                {
-                    Id = Guid.NewGuid(),
-                    Version = 1,
-                    SchemaJson = schemaJson,
-                    IsCurrent = true,
-                    CreatedAtUtc = now,
-                    Notes = "Initial schema"
-                }
-            }
-        };
+            return BadRequest(new { message = schemaError });
+        }
 
-        db.DocumentTypes.Add(entity);
-        await db.SaveChangesAsync(cancellationToken);
+        using var document = JsonDocument.Parse(schemaJson);
+        var root = document.RootElement;
+        var title = ReadStringProperty(root, "title");
+        var description = ReadStringProperty(root, "description");
+        var id = ReadStringProperty(root, "$id");
 
-        return CreatedAtAction(nameof(Get), new { id = entity.Id }, MapDetail(entity));
+        var suggestedName = !string.IsNullOrWhiteSpace(title)
+            ? title.Trim()
+            : !string.IsNullOrWhiteSpace(id)
+                ? DeriveNameFromId(id)
+                : "Zaimportowany typ dokumentu";
+
+        var suggestedCode = SuggestCode(title, id);
+
+        return Ok(new SchemaImportPreviewDto(
+            schemaJson,
+            suggestedCode,
+            suggestedName,
+            description));
+    }
+
+    [HttpPost("import")]
+    public async Task<ActionResult<DocumentTypeDetailDto>> Import(
+        [FromBody] ImportDocumentTypeRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryNormalizeSchema(request.SchemaJson, out var schemaJson, out var schemaError))
+        {
+            return BadRequest(new { message = schemaError });
+        }
+
+        return await CreateInternalAsync(
+            request.Code,
+            request.Name,
+            request.Description,
+            request.ClassificationHints,
+            schemaJson,
+            schemaNotes: "Imported schema",
+            cancellationToken);
     }
 
     [HttpPut("{id:guid}")]
@@ -186,6 +209,52 @@ public class DocumentTypesController(AppDbContext db) : ControllerBase
         return NoContent();
     }
 
+    private async Task<ActionResult<DocumentTypeDetailDto>> CreateInternalAsync(
+        string codeRaw,
+        string nameRaw,
+        string? description,
+        string? classificationHints,
+        string schemaJson,
+        string schemaNotes,
+        CancellationToken cancellationToken)
+    {
+        var code = codeRaw.Trim().ToUpperInvariant();
+        if (await db.DocumentTypes.AnyAsync(x => x.Code == code, cancellationToken))
+        {
+            return Conflict(new { message = $"Document type code '{code}' already exists." });
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var entity = new DocumentType
+        {
+            Id = Guid.NewGuid(),
+            Code = code,
+            Name = nameRaw.Trim(),
+            Description = TrimOrNull(description),
+            ClassificationHints = TrimOrNull(classificationHints),
+            IsActive = true,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now,
+            Schemas =
+            {
+                new DocumentSchema
+                {
+                    Id = Guid.NewGuid(),
+                    Version = 1,
+                    SchemaJson = schemaJson,
+                    IsCurrent = true,
+                    CreatedAtUtc = now,
+                    Notes = schemaNotes
+                }
+            }
+        };
+
+        db.DocumentTypes.Add(entity);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return CreatedAtAction(nameof(Get), new { id = entity.Id }, MapDetail(entity));
+    }
+
     private static DocumentTypeDetailDto MapDetail(DocumentType entity) =>
         new(
             entity.Id,
@@ -233,8 +302,52 @@ public class DocumentTypesController(AppDbContext db) : ControllerBase
         }
     }
 
+    private static string? ReadStringProperty(JsonElement root, string propertyName)
+    {
+        if (!root.TryGetProperty(propertyName, out var value) || value.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        return value.GetString();
+    }
+
+    private static string SuggestCode(string? title, string? id)
+    {
+        var source = !string.IsNullOrWhiteSpace(title)
+            ? title
+            : !string.IsNullOrWhiteSpace(id)
+                ? DeriveNameFromId(id)
+                : "IMPORTED_TYPE";
+
+        var cleaned = CodeSanitizeRegex().Replace(source.ToUpperInvariant(), "_").Trim('_');
+        if (string.IsNullOrWhiteSpace(cleaned))
+        {
+            cleaned = "IMPORTED_TYPE";
+        }
+
+        return cleaned.Length <= 64 ? cleaned : cleaned[..64].TrimEnd('_');
+    }
+
+    private static string DeriveNameFromId(string id)
+    {
+        var value = id.Trim();
+        var slash = value.LastIndexOf('/');
+        var hash = value.LastIndexOf('#');
+        var cut = Math.Max(slash, hash);
+        if (cut >= 0 && cut < value.Length - 1)
+        {
+            value = value[(cut + 1)..];
+        }
+
+        return value.Replace('_', ' ').Replace('-', ' ').Trim();
+    }
+
     private static string? TrimOrNull(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    [GeneratedRegex(@"[^A-Z0-9]+")]
+    private static partial Regex CodeSanitizeRegex();
 
     private const string DefaultSchema =
         """

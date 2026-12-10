@@ -4,7 +4,10 @@ import {
   CreateDocumentTypeRequest,
   DocumentTypeDetail,
   DocumentTypeListItem,
+  ImportDocumentTypeRequest,
   SaveSchemaRequest,
+  SchemaImportPreview,
+  SchemaImportPreviewRequest,
   UpdateDocumentTypeRequest,
 } from '../models/document-type';
 
@@ -23,6 +26,14 @@ export class DocumentTypeService {
 
   create(request: CreateDocumentTypeRequest) {
     return this.http.post<DocumentTypeDetail>(this.baseUrl, request);
+  }
+
+  previewImport(request: SchemaImportPreviewRequest) {
+    return this.http.post<SchemaImportPreview>(`${this.baseUrl}/import/preview`, request);
+  }
+
+  import(request: ImportDocumentTypeRequest) {
+    return this.http.post<DocumentTypeDetail>(`${this.baseUrl}/import`, request);
   }
 
   update(id: string, request: UpdateDocumentTypeRequest) {

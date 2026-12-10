@@ -1,0 +1,99 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Konfiguracja</p>
+      <h1>Import typu dokumentu</h1>
+      <p class="lede">Wczytaj JSON Schema z pliku albo wklej tekst, a potem potwierdź kod i nazwę typu.</p>
+    </div>
+    <a class="btn ghost" routerLink="/document-types">Wróć do listy</a>
+  </header>
+
+  @if (error()) {
+    <div class="banner error">{{ error() }}</div>
+  }
+
+  @if (step() === 'source') {
+    <form class="panel" [formGroup]="sourceForm" (ngSubmit)="parseSource()">
+      <h2>Źródło schematu</h2>
+
+      <label class="file-picker">
+        <span>Plik JSON</span>
+        <input
+          #fileInput
+          type="file"
+          accept=".json,application/json,text/plain"
+          (change)="onFileSelected($event)"
+        />
+      </label>
+
+      @if (fileName()) {
+        <p class="file-meta">
+          Wybrano: <strong>{{ fileName() }}</strong>
+          <button type="button" class="btn ghost" (click)="clearFile(fileInput)">Wyczyść plik</button>
+        </p>
+      }
+
+      <label>
+        <span>Lub wklej JSON Schema</span>
+        <textarea
+          class="schema"
+          formControlName="schemaJson"
+          rows="18"
+          spellcheck="false"
+          placeholder='{ "$schema": "...", "title": "Polisa OC", "type": "object", "properties": { ... } }'
+        ></textarea>
+      </label>
+
+      <div class="actions">
+        <button class="btn primary" type="submit" [disabled]="parsing()">
+          {{ parsing() ? 'Analiza…' : 'Dalej' }}
+        </button>
+      </div>
+    </form>
+  } @else {
+    <form class="form-grid" [formGroup]="confirmForm" (ngSubmit)="import()">
+      <div class="panel">
+        <h2>Definicja typu</h2>
+
+        <label>
+          <span>Kod</span>
+          <input formControlName="code" />
+        </label>
+
+        <label>
+          <span>Nazwa</span>
+          <input formControlName="name" />
+        </label>
+
+        <label>
+          <span>Opis</span>
+          <textarea formControlName="description" rows="3"></textarea>
+        </label>
+
+        <label>
+          <span>Wskazówki klasyfikacji</span>
+          <textarea formControlName="classificationHints" rows="4"></textarea>
+        </label>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Zaimportowany schemat</h2>
+          <button type="button" class="btn ghost" (click)="formatSchema()">Formatuj</button>
+        </div>
+
+        <label>
+          <span>JSON Schema</span>
+          <textarea class="schema" formControlName="schemaJson" rows="18" spellcheck="false"></textarea>
+        </label>
+      </div>
+
+      <div class="actions">
+        <button class="btn ghost" type="button" (click)="backToSource()">Wstecz</button>
+        <button class="btn primary" type="submit" [disabled]="saving()">
+          {{ saving() ? 'Importowanie…' : 'Utwórz typ' }}
+        </button>
+      </div>
+    </form>
+  }
+</section>
