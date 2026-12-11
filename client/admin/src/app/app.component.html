@@ -1,21 +1,81 @@
-<div class="shell">
-  <aside class="sidebar">
-    <div class="brand">
-      <span class="brand-mark">PZU</span>
-      <div>
-        <strong>DocIntel</strong>
-        <small>Admin konfiguracji</small>
+@if (workspace.loading()) {
+  <div class="boot">Ładowanie workspace…</div>
+} @else if (workspace.error()) {
+  <div class="boot error">
+    <p>{{ workspace.error() }}</p>
+    <button type="button" class="btn primary" (click)="workspace.init()">Spróbuj ponownie</button>
+  </div>
+} @else {
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">PZU</span>
+        <div>
+          <strong>DocIntel</strong>
+          <small>{{ workspace.workMode() ? modeLabel(workspace.workMode()!) : 'Brak dostępu' }}</small>
+        </div>
       </div>
+
+      <div class="topbar-controls">
+        <label class="project-select">
+          <span>Projekt</span>
+          <select
+            [value]="workspace.projectId() ?? ''"
+            (change)="onProjectChange($event)"
+            [disabled]="workspace.projects().length === 0"
+          >
+            @for (project of workspace.projects(); track project.id) {
+              <option [value]="project.id">{{ project.name }} ({{ project.code }})</option>
+            }
+          </select>
+        </label>
+
+        @if (workspace.availableModes().length > 1) {
+          <div class="mode-switch" role="group" aria-label="Tryb pracy">
+            @for (mode of workspace.availableModes(); track mode) {
+              <button
+                type="button"
+                [class.active]="workspace.workMode() === mode"
+                (click)="setMode(mode)"
+              >
+                {{ modeLabel(mode) }}
+              </button>
+            }
+          </div>
+        }
+
+        @if (workspace.user(); as user) {
+          <div class="user-chip" title="{{ user.email }}">
+            <span>{{ user.displayName }}</span>
+          </div>
+        }
+      </div>
+    </header>
+
+    <div class="body">
+      <aside class="sidebar">
+        <nav>
+          @if (workspace.workMode() === WorkMode.Designer) {
+            <a routerLink="/document-types" routerLinkActive="active">Typy dokumentów</a>
+            <a routerLink="/document-types/import" routerLinkActive="active">Import schematu</a>
+          }
+          @if (workspace.workMode() === WorkMode.Verifier) {
+            <a routerLink="/review" routerLinkActive="active">Kolejka weryfikacji</a>
+          }
+          @if (workspace.workMode() === WorkMode.Administrator) {
+            <a routerLink="/projects" routerLinkActive="active">Projekty</a>
+            <a routerLink="/document-types" routerLinkActive="active">Typy dokumentów</a>
+          }
+        </nav>
+
+        <p class="sidebar-note">
+          Dane produkcyjne i sandbox projektanta są rozdzielone kontekstem projektu oraz trybem pracy.
+        </p>
+      </aside>
+
+      <main class="content">
+        <router-outlet />
+      </main>
     </div>
-
-    <nav>
-      <a routerLink="/document-types" routerLinkActive="active">Typy dokumentów</a>
-    </nav>
-
-    <p class="sidebar-note">Kolejka i procesor dokumentów pojawią się w kolejnym etapie.</p>
-  </aside>
-
-  <main class="content">
-    <router-outlet />
-  </main>
-</div>
+  </div>
+}

@@ -2,25 +2,33 @@
 
 System pozyskiwania metadanych z dokumentów (klasyfikacja typu → ekstrakcja JSON wg schematu).
 
-## Stack (etap 1 — konfiguracja)
+## Stack (etap fundamentu)
 
-- **ASP.NET Core 8 Web API** — konfiguracja typów dokumentów i schematów JSON
-- **Angular 19** — panel admina
-- **SQL Server Express** — baza konfiguracji
+- **ASP.NET Core 8 Web API** — projekty, membership, typy dokumentów i schematy JSON
+- **Angular 19** — panel z kontekstem projektu i przełącznikiem trybu pracy
+- **SQL Server Express** — baza konfiguracji (później także kolejka zadań)
 
-Procesor kolejki dokumentów (AWS Bedrock itd.) dojdzie w kolejnym etapie.
+Kolejka dokumentów, worker (Textract/Bedrock) i HITL dojdą w kolejnych etapach.
 
 ## Struktura
 
 ```
 PzuDocIntel.sln
 src/
-  PzuDocIntel.Api/             # Web API + Swagger
-  PzuDocIntel.Domain/          # Encje (DocumentType, DocumentSchema)
+  PzuDocIntel.Api/             # Web API + Swagger + Dev identity stub
+  PzuDocIntel.Domain/          # Project, User, Membership, DocumentType, DocumentSchema
   PzuDocIntel.Infrastructure/  # EF Core + SQL Server
 client/
   admin/                       # Angular SPA
 ```
+
+## Model izolacji
+
+- **Projekt** — nadrzędny kontekst: typy dokumentów, schematy i membership są scoped do `ProjectId`
+- **Role bazowe (flagi):** Administrator, Projektant (Designer), Weryfikator (Verifier)
+- **Tryb pracy (UI):** przełącznik w top barze filtruje nawigację; nie miesza sandboxa projektanta z kolejką weryfikacji
+
+W Development seeduje się użytkownik `admin@docintel.local` oraz projekt `DEFAULT` z pełnymi rolami.
 
 ## Wymagania na Windows
 
@@ -39,7 +47,7 @@ Connection string (domyślny):
 Server=.\SQLEXPRESS;Database=PzuDocIntel;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true
 ```
 
-Przy starcie API w trybie Development migracje EF Core tworzą bazę `PzuDocIntel` automatycznie.
+Przy starcie API w trybie Development migracje EF Core tworzą/aktualizują bazę `PzuDocIntel` automatycznie.
 
 ### 2. API + Angular (jednym startem)
 
@@ -54,8 +62,6 @@ Przy starcie API **SpaProxy** sam uruchamia `npm start` w `client/admin`.
 - Angular bezpośrednio: http://localhost:4200  
 - Swagger: http://localhost:5065/swagger  
 
-Pierwsze uruchomienie może potrwać dłużej (start Node + `ng serve`).
-
 ### 3. Sam Angular (opcjonalnie)
 
 ```powershell
@@ -66,11 +72,13 @@ npm start
 
 ## Co już działa
 
-- CRUD typów dokumentów
+- Izolacja projektów + membership z kompozycją ról
+- Sesja Dev (`GET /api/session`) i CRUD projektów
+- CRUD typów dokumentów **w obrębie projektu**
 - Import typu ze schematu JSON (plik lub wklejony tekst)
-- Wersjonowany schemat JSON wyniku ekstrakcji
-- Pole wskazówek klasyfikacji (pod przyszły krok AI)
-- Panel Angular do tworzenia i edycji definicji
+- Wersjonowany schemat JSON + unikalny indeks „jeden current”
+- Layout: top bar (projekt + context switcher) + boczne menu zależne od trybu
+- Placeholdery trybów Weryfikator / Administrator
 
 ## Visual Studio
 

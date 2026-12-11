@@ -4,7 +4,11 @@ public class DocumentType
 {
     public Guid Id { get; set; }
 
-    /// <summary>Stable technical code used by the processor, e.g. POLISA_OC.</summary>
+    public Guid ProjectId { get; set; }
+
+    public Project Project { get; set; } = null!;
+
+    /// <summary>Stable technical code used by the processor, e.g. POLISA_OC. Unique within a project.</summary>
     public string Code { get; set; } = string.Empty;
 
     public string Name { get; set; } = string.Empty;

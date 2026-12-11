@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
+using PzuDocIntel.Api.Security;
 using PzuDocIntel.Infrastructure;
 using PzuDocIntel.Infrastructure.Persistence;
 
@@ -13,10 +14,12 @@ builder.Services.AddSwaggerGen(options =>
     {
         Title = "PzuDocIntel API",
         Version = "v1",
-        Description = "Konfiguracja typów dokumentów i schematów ekstrakcji."
+        Description = "Konfiguracja projektów, typów dokumentów i schematów ekstrakcji."
     });
 });
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddScoped<ICurrentUser, DevCurrentUser>();
+builder.Services.AddScoped<IProjectAccessService, ProjectAccessService>();
 
 builder.Services.AddCors(options =>
 {
@@ -41,7 +44,9 @@ if (app.Environment.IsDevelopment())
 
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DevDataSeeder");
     await db.Database.MigrateAsync();
+    await DevDataSeeder.SeedAsync(db, logger);
 }
 
 // Keep HTTP profile working without forcing HTTPS redirects in Development.

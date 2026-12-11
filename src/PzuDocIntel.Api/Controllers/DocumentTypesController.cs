@@ -3,22 +3,35 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PzuDocIntel.Api.Contracts;
+using PzuDocIntel.Api.Security;
 using PzuDocIntel.Domain.Entities;
+using PzuDocIntel.Domain.Security;
 using PzuDocIntel.Infrastructure.Persistence;
 
 namespace PzuDocIntel.Api.Controllers;
 
 [ApiController]
-[Route("api/document-types")]
-public partial class DocumentTypesController(AppDbContext db) : ControllerBase
+[Route("api/projects/{projectId:guid}/document-types")]
+public partial class DocumentTypesController(AppDbContext db, IProjectAccessService access) : ControllerBase
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<DocumentTypeListItemDto>>> List(CancellationToken cancellationToken)
+    public async Task<ActionResult<IEnumerable<DocumentTypeListItemDto>>> List(
+        Guid projectId,
+        CancellationToken cancellationToken)
     {
+        if (!await access.HasAnyRoleAsync(
+                projectId,
+                ProjectRole.Designer | ProjectRole.Verifier | ProjectRole.Administrator,
+                cancellationToken))
+        {
+            return NotFound();
+        }
+
         var items = await db.DocumentTypes
             .AsNoTracking()
+            .Where(x => x.ProjectId == projectId)
             .OrderBy(x => x.Name)
             .Select(x => new DocumentTypeListItemDto(
                 x.Id,
@@ -33,12 +46,20 @@ public partial class DocumentTypesController(AppDbContext db) : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<DocumentTypeDetailDto>> Get(Guid id, CancellationToken cancellationToken)
+    public async Task<ActionResult<DocumentTypeDetailDto>> Get(
+        Guid projectId,
+        Guid id,
+        CancellationToken cancellationToken)
     {
+        if (!await CanDesignAsync(projectId, cancellationToken))
+        {
+            return NotFound();
+        }
+
         var entity = await db.DocumentTypes
             .AsNoTracking()
             .Include(x => x.Schemas)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(x => x.Id == id && x.ProjectId == projectId, cancellationToken);
 
         if (entity is null)
         {
@@ -50,15 +71,22 @@ public partial class DocumentTypesController(AppDbContext db) : ControllerBase
 
     [HttpPost]
     public async Task<ActionResult<DocumentTypeDetailDto>> Create(
+        Guid projectId,
         [FromBody] CreateDocumentTypeRequest request,
         CancellationToken cancellationToken)
     {
+        if (!await CanDesignAsync(projectId, cancellationToken))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Insufficient project permissions." });
+        }
+
         if (!TryNormalizeSchema(request.SchemaJson, out var schemaJson, out var schemaError))
         {
             return BadRequest(new { message = schemaError });
         }
 
         return await CreateInternalAsync(
+            projectId,
             request.Code,
             request.Name,
             request.Description,
@@ -69,8 +97,16 @@ public partial class DocumentTypesController(AppDbContext db) : ControllerBase
     }
 
     [HttpPost("import/preview")]
-    public ActionResult<SchemaImportPreviewDto> PreviewImport([FromBody] SchemaImportPreviewRequest request)
+    public async Task<ActionResult<SchemaImportPreviewDto>> PreviewImport(
+        Guid projectId,
+        [FromBody] SchemaImportPreviewRequest request,
+        CancellationToken cancellationToken)
     {
+        if (!await CanDesignAsync(projectId, cancellationToken))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Insufficient project permissions." });
+        }
+
         if (!TryNormalizeSchema(request.SchemaJson, out var schemaJson, out var schemaError))
         {
             return BadRequest(new { message = schemaError });
@@ -99,15 +135,22 @@ public partial class DocumentTypesController(AppDbContext db) : ControllerBase
 
     [HttpPost("import")]
     public async Task<ActionResult<DocumentTypeDetailDto>> Import(
+        Guid projectId,
         [FromBody] ImportDocumentTypeRequest request,
         CancellationToken cancellationToken)
     {
+        if (!await CanDesignAsync(projectId, cancellationToken))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Insufficient project permissions." });
+        }
+
         if (!TryNormalizeSchema(request.SchemaJson, out var schemaJson, out var schemaError))
         {
             return BadRequest(new { message = schemaError });
         }
 
         return await CreateInternalAsync(
+            projectId,
             request.Code,
             request.Name,
             request.Description,
@@ -119,13 +162,19 @@ public partial class DocumentTypesController(AppDbContext db) : ControllerBase
 
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<DocumentTypeDetailDto>> Update(
+        Guid projectId,
         Guid id,
         [FromBody] UpdateDocumentTypeRequest request,
         CancellationToken cancellationToken)
     {
+        if (!await CanDesignAsync(projectId, cancellationToken))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Insufficient project permissions." });
+        }
+
         var entity = await db.DocumentTypes
             .Include(x => x.Schemas)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(x => x.Id == id && x.ProjectId == projectId, cancellationToken);
 
         if (entity is null)
         {
@@ -144,13 +193,19 @@ public partial class DocumentTypesController(AppDbContext db) : ControllerBase
 
     [HttpPost("{id:guid}/schemas")]
     public async Task<ActionResult<DocumentTypeDetailDto>> SaveSchema(
+        Guid projectId,
         Guid id,
         [FromBody] SaveSchemaRequest request,
         CancellationToken cancellationToken)
     {
+        if (!await CanDesignAsync(projectId, cancellationToken))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Insufficient project permissions." });
+        }
+
         var entity = await db.DocumentTypes
             .Include(x => x.Schemas)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(x => x.Id == id && x.ProjectId == projectId, cancellationToken);
 
         if (entity is null)
         {
@@ -196,9 +251,15 @@ public partial class DocumentTypesController(AppDbContext db) : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Delete(Guid projectId, Guid id, CancellationToken cancellationToken)
     {
-        var entity = await db.DocumentTypes.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (!await CanDesignAsync(projectId, cancellationToken))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Insufficient project permissions." });
+        }
+
+        var entity = await db.DocumentTypes
+            .FirstOrDefaultAsync(x => x.Id == id && x.ProjectId == projectId, cancellationToken);
         if (entity is null)
         {
             return NotFound();
@@ -209,7 +270,14 @@ public partial class DocumentTypesController(AppDbContext db) : ControllerBase
         return NoContent();
     }
 
+    private async Task<bool> CanDesignAsync(Guid projectId, CancellationToken cancellationToken) =>
+        await access.HasAnyRoleAsync(
+            projectId,
+            ProjectRole.Designer | ProjectRole.Administrator,
+            cancellationToken);
+
     private async Task<ActionResult<DocumentTypeDetailDto>> CreateInternalAsync(
+        Guid projectId,
         string codeRaw,
         string nameRaw,
         string? description,
@@ -218,16 +286,22 @@ public partial class DocumentTypesController(AppDbContext db) : ControllerBase
         string schemaNotes,
         CancellationToken cancellationToken)
     {
-        var code = codeRaw.Trim().ToUpperInvariant();
-        if (await db.DocumentTypes.AnyAsync(x => x.Code == code, cancellationToken))
+        if (!await db.Projects.AnyAsync(x => x.Id == projectId, cancellationToken))
         {
-            return Conflict(new { message = $"Document type code '{code}' already exists." });
+            return NotFound();
+        }
+
+        var code = codeRaw.Trim().ToUpperInvariant();
+        if (await db.DocumentTypes.AnyAsync(x => x.ProjectId == projectId && x.Code == code, cancellationToken))
+        {
+            return Conflict(new { message = $"Document type code '{code}' already exists in this project." });
         }
 
         var now = DateTimeOffset.UtcNow;
         var entity = new DocumentType
         {
             Id = Guid.NewGuid(),
+            ProjectId = projectId,
             Code = code,
             Name = nameRaw.Trim(),
             Description = TrimOrNull(description),
@@ -252,7 +326,10 @@ public partial class DocumentTypesController(AppDbContext db) : ControllerBase
         db.DocumentTypes.Add(entity);
         await db.SaveChangesAsync(cancellationToken);
 
-        return CreatedAtAction(nameof(Get), new { id = entity.Id }, MapDetail(entity));
+        return CreatedAtAction(
+            nameof(Get),
+            new { projectId, id = entity.Id },
+            MapDetail(entity));
     }
 
     private static DocumentTypeDetailDto MapDetail(DocumentType entity) =>

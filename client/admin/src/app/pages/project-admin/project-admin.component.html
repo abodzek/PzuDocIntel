@@ -1,0 +1,54 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Administracja</p>
+      <h1>Projekty</h1>
+      <p class="lede">Izolacja przestrzeni roboczych: schematy, dokumenty i uprawnienia per projekt.</p>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="banner error">{{ error() }}</div>
+  }
+  @if (createdMessage()) {
+    <div class="banner ok">{{ createdMessage() }}</div>
+  }
+
+  <div class="layout">
+    <div class="panel">
+      <h2>Twoje projekty</h2>
+      <ul class="project-list">
+        @for (project of workspace.projects(); track project.id) {
+          <li [class.active]="project.id === workspace.projectId()">
+            <button type="button" (click)="workspace.selectProject(project.id)">
+              <strong>{{ project.name }}</strong>
+              <span>{{ project.code }}</span>
+              <small>aktualizacja {{ project.updatedAtUtc | date: 'yyyy-MM-dd HH:mm' }}</small>
+            </button>
+          </li>
+        }
+      </ul>
+    </div>
+
+    <form class="panel" [formGroup]="form" (ngSubmit)="create()">
+      <h2>Nowy projekt</h2>
+      <label>
+        <span>Kod</span>
+        <input formControlName="code" placeholder="np. OC_RETAIL" />
+      </label>
+      <label>
+        <span>Nazwa</span>
+        <input formControlName="name" placeholder="np. Polisy OC — retail" />
+      </label>
+      <label>
+        <span>Opis</span>
+        <textarea formControlName="description" rows="3"></textarea>
+      </label>
+      <div class="actions">
+        <button class="btn primary" type="submit" [disabled]="saving()">
+          {{ saving() ? 'Tworzenie…' : 'Utwórz projekt' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</section>
